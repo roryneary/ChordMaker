@@ -449,7 +449,11 @@ Carried over from the README's "Not built" section — deliberately deferred, no
   saved with the same chord twice, which the new rule must not lock (`pickerTapChord`, and the
   editor only refusing a clash an edit makes). Checked in headless Chrome at 390 and 1280.
   Then, from Rory trying it ("I need to be able to revert through the steps"): a Back button beside
-  each step's Next, and the progress bar's steps tappable to return to one (`toCreateStep`).
+  each step's Next, and the progress bar's steps tappable to return to one (`toCreateStep`). Then
+  his next round: drawing a chord the library lacks became **its own step** ("Your own chords"),
+  strumming, picking, capo, notes and videos **one "How to play" step**, and a **Review** before
+  Play — six steps, the last three skippable. On a phone the bar is dots with "Step 4 of 6 · …"
+  under it; six names did not fit.
   *Not checked:* a real phone, and anything signed in.
 
 - **Devices keep each other up to date while open** — landed 2026-10-16, README "Whether it is

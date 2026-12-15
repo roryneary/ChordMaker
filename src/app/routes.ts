@@ -16,8 +16,9 @@ export type Route =
   | { name: 'chordEditor'; songId: string; chordId: string | null }
   | { name: 'words'; songId: string }
   /**
-   * Creating a song, one step at a time: name and artist, then the words, then
-   * the chords. Each step is its own entry, so Back walks back through them.
+   * Creating a song, one step at a time: name and artist, the words, the
+   * chords from the library, any chords of your own, how to play it, and a
+   * review. Each step is its own entry, so Back walks back through them.
    */
   | { name: 'create'; songId: string; step: CreateStep }
   /** The chord picker for a song that already exists: its Add opens this. */
@@ -46,7 +47,12 @@ export type Route =
   /** How this player wants things drawn: hand, sideways, text size. See lib/prefs.ts. */
   | { name: 'settings' };
 
-export const CREATE_STEPS = ['name', 'words', 'chords'] as const;
+/**
+ * The steps of creating a song, in order. Name and words are required; the
+ * rest can be skipped (`lib/createSong.ts`), and Review is the last look before
+ * it plays.
+ */
+export const CREATE_STEPS = ['name', 'words', 'chords', 'own', 'play', 'review'] as const;
 export type CreateStep = (typeof CREATE_STEPS)[number];
 
 export const LANDING: Route = { name: 'landing' };
@@ -178,8 +184,8 @@ export function openSongId(stack: readonly Route[]): string | null {
 
 /**
  * Where the chord editor goes when it is finished with, for a chord in this
- * song: back to the picker it was opened from ("Draw your own"), or else the
- * song. `replaceTop` turns that into a pop when it is what is underneath.
+ * song: back to the picker or the "your own chords" step it was opened from,
+ * or else the song. `replaceTop` turns that into a pop when it is what is underneath.
  */
 export function chordEditorReturn(stack: readonly Route[], songId: string): Route {
   const under = stack[stack.length - 2];
@@ -187,7 +193,8 @@ export function chordEditorReturn(stack: readonly Route[], songId: string): Rout
     under &&
     'songId' in under &&
     under.songId === songId &&
-    (under.name === 'addChords' || (under.name === 'create' && under.step === 'chords'));
+    (under.name === 'addChords' ||
+      (under.name === 'create' && (under.step === 'chords' || under.step === 'own')));
   return picker ? under : { name: 'song', songId };
 }
 

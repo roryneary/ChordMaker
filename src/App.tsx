@@ -53,6 +53,8 @@ import { type ExportJob, copyPng, shareFile } from './lib/share';
 import { ThemeProvider } from './theme/ThemeProvider';
 import { PrefsProvider, useLinkPrefs, useOrient } from './hooks/usePrefs';
 import type { ChordSpec } from './types/chord';
+import type { NoteHandlers } from './components/SongNotes';
+import type { VideoHandlers } from './components/SongVideos';
 import type { Song } from './types/song';
 
 /** How many recent songs the home screen offers, and the sidebar under its nav. */
@@ -153,6 +155,21 @@ function Router() {
   }, [openId, dispatch]);
 
   const songFor = (id: string | null): Song | null => songs.find((s) => s.id === id) ?? null;
+
+  /* How to play a song — its notes and videos — changed from the song screen
+     and from creating it, so both say the same thing to the reducer. */
+  const notesFor = (songId: string): NoteHandlers => ({
+    onAdd: (note) => dispatch({ type: 'ADD_NOTE', id: songId, note }),
+    onUpdate: (noteId, text, kind) =>
+      dispatch({ type: 'UPDATE_NOTE', id: songId, noteId, text, kind }),
+    onRemove: (noteId) => dispatch({ type: 'REMOVE_NOTE', id: songId, noteId }),
+  });
+  const videosFor = (songId: string): VideoHandlers => ({
+    onAdd: (url, label) =>
+      dispatch({ type: 'ADD_VIDEO', id: songId, videoId: newId(), url, label }),
+    onLabel: (videoId, label) => dispatch({ type: 'LABEL_VIDEO', id: songId, videoId, label }),
+    onRemove: (videoId) => dispatch({ type: 'REMOVE_VIDEO', id: songId, videoId }),
+  });
 
   /** Chord names live on the chord, so a placement only carries its id. */
   const namerFor = useCallback(
@@ -610,8 +627,13 @@ function Router() {
             mine={myChords}
             nameOf={namerFor(song)}
             sync={sync}
+            newId={newId}
             onTitle={(title) => dispatch({ type: 'SET_TITLE', id: song.id, title })}
             onArtist={(artist) => dispatch({ type: 'SET_ARTIST', id: song.id, artist })}
+            onEditChord={(chordId) => go({ name: 'chordEditor', songId: song.id, chordId })}
+            onCapo={(capo) => dispatch({ type: 'SET_CAPO', id: song.id, capo })}
+            notesOn={notesFor(song.id)}
+            videosOn={videosFor(song.id)}
             onLyric={(lyric) => dispatch({ type: 'SET_LYRIC', id: song.id, lyric })}
             onAddChord={(spec) => dispatch({ type: 'ADD_CHORD', id: song.id, spec })}
             onRemoveChord={(chordId) => dispatch({ type: 'REMOVE_CHORD', id: song.id, chordId })}
@@ -754,22 +776,11 @@ function Router() {
               dispatch({ type: 'REORDER_CHORD', id: song.id, chordId, to })
             }
             onOrderAsPlayed={() => dispatch({ type: 'ORDER_CHORDS_AS_PLAYED', id: song.id })}
-            notesOn={{
-              onAdd: (note) => dispatch({ type: 'ADD_NOTE', id: song.id, note }),
-              onUpdate: (noteId, text, kind) =>
-                dispatch({ type: 'UPDATE_NOTE', id: song.id, noteId, text, kind }),
-              onRemove: (noteId) => dispatch({ type: 'REMOVE_NOTE', id: song.id, noteId }),
-            }}
+            notesOn={notesFor(song.id)}
             onNotNeeded={(detail, notNeeded) =>
               dispatch({ type: 'SET_NOT_NEEDED', id: song.id, detail, notNeeded })
             }
-            videosOn={{
-              onAdd: (url, label) =>
-                dispatch({ type: 'ADD_VIDEO', id: song.id, videoId: newId(), url, label }),
-              onLabel: (videoId, label) =>
-                dispatch({ type: 'LABEL_VIDEO', id: song.id, videoId, label }),
-              onRemove: (videoId) => dispatch({ type: 'REMOVE_VIDEO', id: song.id, videoId }),
-            }}
+            videosOn={videosFor(song.id)}
             update={updateFor(song)}
             onReplaceMine={(shared) =>
               dispatch({ type: 'REPLACE_FROM_SHARE', id: song.id, shared })

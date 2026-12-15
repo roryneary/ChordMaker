@@ -129,14 +129,18 @@ that it had changed. So the ids are kept beside the store, on this device (`lib/
 with nothing opened yet the list falls back to the latest edits. The sidebar's "Recent" is the
 same list.
 
-**There is one way to create a song, and it is three steps**: Name & artist → Words → Chords,
-with a progress bar (`CreateSong`, the `create` route, one entry per step so Back walks back
+**There is one way to create a song, and it is six steps**: Name & artist → Words → Chords →
+Your own chords → How to play → Review, with a progress bar (`CreateSong`, the `create` route, one entry per step so Back walks back
 through them). **You can go back through the steps to check them as you go:** a Back button sits
 beside each step's own button, and every step on the progress bar that can be reached is a button
 — back to the name or the words, or on again (`toCreateStep` pops back to a step's own entry, or
 pushes each step in between going forward). A step is ticked by what is in it, not by being behind
-you, so the words stay ticked when you go back to the name. The name and the words are required, the artist is not, and it ends with the song
-playing: `afterCreate` takes the steps off the stack and puts the song screen under the reading
+you, so the words stay ticked when you go back to the name. The name and the words are required; the artist is not, and every step after the
+words has "Skip" until there is something in it (`stepFilled`). **Your own chords** is its own
+step so a shape the library lacks is asked about rather than hidden behind a link: a large "Draw
+a chord", and the song's non-built-in chords (`ownChords`) to tap and change. **How to play** holds
+the capo, strumming, picking and notes, and videos — the song screen's own components. **Review**
+shows the lot, each part with "Change" back to its step, and only then does Play it end the flow: `afterCreate` takes the steps off the stack and puts the song screen under the reading
 view, so Back from playing is the song and Back from that is wherever "Create a song" was pressed.
 There is deliberately no step for dropping chords onto words — Rory does not do it ("too much
 effort"), and the reading view shows the chords on their own when none are placed; it stays on
