@@ -698,7 +698,8 @@ refused.
   both made the same song and differed only in which screen came next, so a new player was asked
   to choose a workflow before seeing either — and the song screen already focuses a fresh song's
   title and offers both the add-chord tile and "Paste the words in". It is "New song" everywhere,
-  since "Start a song" read like starting to play one (changed 2026-09-25), and **Songs has a
+  since "Start a song" read like starting to play one (changed 2026-09-25) — and **"Create a song" since 2026-12-15**, Rory's word for it: "New song" named the thing, not
+  the act. Below, read "New song" as that button. **Songs has a
   permanent "New song"**, without which a phone with one song could only start a second from Home.
   **The sidebar has no "New song"; it reads Songs, Playlists, Shared songs, Chord library**
   (2026-09-25). A new player does better with a song someone has already made than with a blank

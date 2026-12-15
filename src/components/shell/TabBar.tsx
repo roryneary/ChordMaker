@@ -23,7 +23,7 @@ interface Props {
    Ordered by what is yours: your songs, then your playlists, then the fixed
    library, then you. "Start" was a tab here and is not one now — it was the
    only action among five destinations, and both Home and Songs open a new
-   song (Songs from its "New song" button, whether or not the list is empty),
+   song (Songs from its "Create a song" button, whether or not the list is empty),
    so the bar lost a tab rather than the app losing a door. */
 const ITEMS = [
   { key: 'home', label: 'Home', Icon: House },

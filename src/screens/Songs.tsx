@@ -120,7 +120,7 @@ export default function Songs({
         {n > 0 && (
           <button type="button" className="btn-primary songs-new" onClick={onStart}>
             <Plus size={14} weight="bold" />
-            New song
+            Create a song
           </button>
         )}
       </div>
@@ -165,7 +165,7 @@ export default function Songs({
             Find a shared song
           </button>
           <button type="button" className="btn-secondary btn-block" onClick={onStart}>
-            New song
+            Create a song
           </button>
         </div>
       ) : (

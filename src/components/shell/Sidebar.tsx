@@ -95,9 +95,9 @@ export default function Sidebar({
         <ChordCreatorLockup size={28} />
       </div>
 
-      {/* No "New song" here. A new player does better finding a song someone
+      {/* No "Create a song" here. A new player does better finding a song someone
           has already made than facing a blank one, so the way in is Songs and
-          Shared songs; Songs carries "New song" for when you want to make one. */}
+          Shared songs; Songs carries "Create a song" for when you want to make one. */}
       <button
         type="button"
         className={`nav-item${route.name === 'songs' ? ' is-active' : ''}`}
