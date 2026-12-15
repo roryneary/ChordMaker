@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppShell, { libraryIsStep } from './components/shell/AppShell';
+import AddChords from './screens/AddChords';
 import ChordEditor from './screens/ChordEditor';
+import CreateSong from './screens/CreateSong';
 import FullScreen from './screens/FullScreen';
 import Landing from './screens/Landing';
 import Library from './screens/Library';
@@ -18,7 +20,13 @@ import Settings from './screens/Settings';
 import Songs from './screens/Songs';
 import Splash from './screens/Splash';
 import WordsEditor from './screens/WordsEditor';
-import { type Route, openSongId, useRoute } from './app/routes';
+import {
+  type Route,
+  afterCreate,
+  chordEditorReturn,
+  openSongId,
+  useRoute,
+} from './app/routes';
 import { useSplash } from './app/splash';
 import { useSongs } from './hooks/useSongs';
 import { useRecent } from './hooks/useRecent';
@@ -29,6 +37,9 @@ import { useMentions } from './hooks/useMentions';
 import type { FeedbackAuthor } from './types/feedback';
 import { membershipBySong } from './lib/playlists';
 import { playOrEdit } from './lib/songSummary';
+import { chordInSong } from './lib/chordPicker';
+import { chordChanged } from './lib/chordEdits';
+import { reachableStep } from './lib/createSong';
 import { recentSongs } from './lib/recent';
 import { firebaseEnabled } from './lib/firebase';
 import { songFromShare } from './lib/sharedSong';
@@ -47,7 +58,7 @@ import type { Song } from './types/song';
 const RECENT_SHOWN = 4;
 
 function Router() {
-  const { route, stack, go, replace, back, canGoBack } = useRoute();
+  const { route, stack, go, replace, back, reshape, canGoBack } = useRoute();
   const auth = useAuth();
   const { store, songs, playlists, myChords, current, dispatch, sync } = useSongs(
     auth.account?.uid ?? null,
@@ -150,19 +161,17 @@ function Router() {
   );
 
   /**
-   * The one way to start. It lands on the song screen, not the words editor:
-   * that screen focuses the title of a song with nothing in it and offers both
-   * halves — the add-chord tile and "Paste the words in" — so it serves the
-   * player with the words in hand and the one whose tutor is calling out
-   * chords, without asking either to say which they are first. There were two
-   * ways in, differing only in which screen came next.
+   * "Create a song": three steps, name and artist, the words, the chords, and
+   * then it plays (`CreateSong`, and ROADMAP "Creating a song"). It used to
+   * land on the song screen with everything on offer at once; Rory wanted it
+   * in the order a player has things to hand, one thing at a time.
    */
-  const startSong = useCallback(() => {
+  const createSong = useCallback(() => {
     // The id is minted here rather than in the reducer so we can navigate to
     // the song we just created.
     const id = newId();
     dispatch({ type: 'CREATE_SONG', title: '', id });
-    go({ name: 'song', songId: id });
+    go({ name: 'create', songId: id, step: 'name' });
   }, [dispatch, go]);
 
   /**
@@ -270,7 +279,7 @@ function Router() {
     <Landing
       recent={recentlyOpened}
       songCount={songs.length}
-      onStart={startSong}
+      onStart={createSong}
       onResume={openSong}
       onAllSongs={() => go({ name: 'songs' })}
       onFindShared={() => go({ name: 'shared' })}
@@ -371,7 +380,7 @@ function Router() {
             onCreatePlaylist={(name, songId) =>
               dispatch({ type: 'CREATE_PLAYLIST', name, songIds: [songId] })
             }
-            onStart={startSong}
+            onStart={createSong}
             onFindShared={() => go({ name: 'shared' })}
             updateFor={updateFor}
             sharingFor={sharingFor}
@@ -520,6 +529,9 @@ function Router() {
         const editing = song.chords.find((c) => c.id === route.chordId) ?? null;
         const title = song.title.trim();
         const adding = title ? `Adding to ${title}` : 'Adding a chord';
+        /* Back to the picker it was opened from ("Draw your own"), or to the
+           song; a pop either way, by `replaceTop`. */
+        const done = chordEditorReturn(stack, song.id);
         return (
           <ChordEditor
             /* Keyed, as the one above is: both sit at the same place in the
@@ -532,9 +544,18 @@ function Router() {
             mine={myChords}
             target={{ kind: 'song', keepByDefault: !editing }}
             onBrowseAll={() => go({ name: 'library' })}
+            library={done.name === 'song'}
+            /* Only a clash the edit makes: a song from before chords were
+               held once can have two of the same, and the one opened must
+               still save unchanged, to tick "Keep in My chords" say. */
+            clash={(spec) =>
+              editing && !chordChanged(spec, editing.spec)
+                ? null
+                : chordInSong(song, spec, editing?.id)?.spec.name.trim() || null
+            }
             onCancel={() => {
               setPicked(null);
-              replace({ name: 'song', songId: song.id });
+              replace(done);
             }}
             onSave={(spec, keep) => {
               setPicked(null);
@@ -546,7 +567,7 @@ function Router() {
               // A copy, the other way: the song's chord and the kept one are
               // separate from here on. The reducer refuses what cannot be kept.
               if (keep) dispatch({ type: 'KEEP_CHORD', spec });
-              replace({ name: 'song', songId: song.id });
+              replace(done);
             }}
           />
         );
@@ -562,6 +583,7 @@ function Router() {
             sync={sync}
             onChange={(lyric) => dispatch({ type: 'SET_LYRIC', id: song.id, lyric })}
             onTitle={(title) => dispatch({ type: 'SET_TITLE', id: song.id, title })}
+            onArtist={(artist) => dispatch({ type: 'SET_ARTIST', id: song.id, artist })}
             /* Finishing the words is a step forward when the song is new, so
                the editor stays underneath and its Back arrow can reach it. Come
                here from the song itself and it is a return trip instead. */
@@ -571,6 +593,52 @@ function Router() {
               else go({ name: 'song', songId: song.id });
             }}
             onBack={back}
+          />
+        );
+      }
+
+      case 'create': {
+        const song = songFor(route.songId);
+        if (!song) return landing;
+        return (
+          <CreateSong
+            key={song.id}
+            song={song}
+            /* A reload or a link can land past a required step; it goes back. */
+            step={reachableStep(song, route.step)}
+            mine={myChords}
+            nameOf={namerFor(song)}
+            sync={sync}
+            onTitle={(title) => dispatch({ type: 'SET_TITLE', id: song.id, title })}
+            onArtist={(artist) => dispatch({ type: 'SET_ARTIST', id: song.id, artist })}
+            onLyric={(lyric) => dispatch({ type: 'SET_LYRIC', id: song.id, lyric })}
+            onAddChord={(spec) => dispatch({ type: 'ADD_CHORD', id: song.id, spec })}
+            onRemoveChord={(chordId) => dispatch({ type: 'REMOVE_CHORD', id: song.id, chordId })}
+            onDraw={() => go({ name: 'chordEditor', songId: song.id, chordId: null })}
+            onNext={(step) => go({ name: 'create', songId: song.id, step })}
+            onBack={back}
+            onFinish={() => reshape((s) => afterCreate(s, song.id))}
+          />
+        );
+      }
+
+      case 'addChords': {
+        const song = songFor(route.songId);
+        if (!song) return landing;
+        return (
+          <AddChords
+            song={song}
+            mine={myChords}
+            onAdd={(spec) => dispatch({ type: 'ADD_CHORD', id: song.id, spec })}
+            onRemove={(chordId) => dispatch({ type: 'REMOVE_CHORD', id: song.id, chordId })}
+            onDraw={() => go({ name: 'chordEditor', songId: song.id, chordId: null })}
+            /* Back to the song, which is underneath, unless a reload or a
+               link put this on top of the home page instead. */
+            onDone={() => {
+              const under = stack[stack.length - 2];
+              if (under?.name === 'song' && under.songId === song.id) back();
+              else replace({ name: 'song', songId: song.id });
+            }}
           />
         );
       }
@@ -669,7 +737,7 @@ function Router() {
             nameOf={namerFor(song)}
             sync={sync}
             onBack={back}
-            onAddChord={() => go({ name: 'chordEditor', songId: song.id, chordId: null })}
+            onAddChord={() => go({ name: 'addChords', songId: song.id })}
             onEditChord={(chordId) => go({ name: 'chordEditor', songId: song.id, chordId })}
             onEditWords={() => go({ name: 'words', songId: song.id })}
             onFullScreen={() => go({ name: 'fullScreen', songId: song.id })}

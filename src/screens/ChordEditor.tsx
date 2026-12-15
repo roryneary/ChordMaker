@@ -42,6 +42,16 @@ interface Props {
   onSave: (spec: ChordSpec, keep: boolean) => void;
   onCancel: () => void;
   onBrowseAll: () => void;
+  /**
+   * The song's own chord this shape and name already are, if any — a song
+   * holds each chord once, so Save is refused and the row says why.
+   */
+  clash?: (spec: ChordSpec) => string | null;
+  /**
+   * The library row under the plate. Left out when the picker opened this
+   * ("Draw your own"): you have just come from the library.
+   */
+  library?: boolean;
 }
 
 const keptAs = (chord: MyChord | null) => {
@@ -59,6 +69,8 @@ export default function ChordEditor({
   onSave,
   onCancel,
   onBrowseAll,
+  clash,
+  library = true,
 }: Props) {
   const { spec, dispatch, barreMode, pendingBarre, tapMarker } = useChordSpec(
     initial ?? emptySpec(),
@@ -142,8 +154,10 @@ export default function ChordEditor({
   /* The row is always there, and only what it says changes: a shape passes
      through built-in ones on its way to something else (Em, on the way to
      anything), and a box that came and went would shove the buttons about. */
-  const keepNote =
-    offer === 'builtIn'
+  const twin = !empty && !unnamed && clash ? clash({ ...spec, name: name.trim() }) : null;
+  const keepNote = twin
+    ? `${twin} is already in this song.`
+    : offer === 'builtIn'
       ? 'This is one of the built-in shapes, so it is already in the library.'
       : offer === 'mine'
         ? `Already in My chords${keptAs(findMine(mine, spec, ownId))}.`
@@ -272,32 +286,36 @@ export default function ChordEditor({
           )
         )}
 
-        <hr className="rule" />
+        {library && (
+          <>
+            <hr className="rule" />
 
-        <p className="editor-prompt">
-          Or take one from the library — these four get you through most nights.
-        </p>
+            <p className="editor-prompt">
+              {saved ? 'Or swap it for one from the library.' : 'Or start from one in the library.'}
+            </p>
 
-        <div className="chips">
-          {COMMON_NAMES.map((n) => {
-            const chord = findLibraryChord(n);
-            const selected = chord != null && chord.shape === shape;
-            return (
-              <button
-                key={n}
-                type="button"
-                className={`chip${selected ? ' is-selected' : ''}`}
-                onClick={() => pickFromLibrary(n)}
-                aria-pressed={selected}
-              >
-                {n}
+            <div className="chips">
+              {COMMON_NAMES.map((n) => {
+                const chord = findLibraryChord(n);
+                const selected = chord != null && chord.shape === shape;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`chip${selected ? ' is-selected' : ''}`}
+                    onClick={() => pickFromLibrary(n)}
+                    aria-pressed={selected}
+                  >
+                    {n}
+                  </button>
+                );
+              })}
+              <button type="button" className="chip chip-all" onClick={onBrowseAll}>
+                Browse all
               </button>
-            );
-          })}
-          <button type="button" className="chip chip-all" onClick={onBrowseAll}>
-            Browse all
-          </button>
-        </div>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="editor-action">
@@ -325,7 +343,7 @@ export default function ChordEditor({
             className="btn-primary btn-block"
             /* From the Chords tab, saving *is* keeping: what cannot be kept
                cannot be saved, and the row above has said why. */
-            disabled={empty || unnamed || (!inSong && offer !== 'offer')}
+            disabled={empty || unnamed || !!twin || (!inSong && offer !== 'offer')}
             onClick={() => onSave({ ...spec, name: name.trim() }, keep)}
           >
             Save

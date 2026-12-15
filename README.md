@@ -118,7 +118,7 @@ A handful of routes and a back-stack in `src/app/routes.ts` — no router librar
 because full screen must return to the screen you came from, not the landing page.
 
 **Everyone lands on the home screen, and it is two screens**, told apart by whether there is a
-song on the device. With none it is a welcome: what the app makes, the one way to start, a way to
+song on the device. With none it is a welcome: what the app makes, the one way to create a song, a way to
 see a song someone else has shared, and sign-in — because someone with forty songs on another
 device arrives looking exactly like someone with none. With songs it is the few opened last.
 
@@ -129,24 +129,39 @@ that it had changed. So the ids are kept beside the store, on this device (`lib/
 with nothing opened yet the list falls back to the latest edits. The sidebar's "Recent" is the
 same list.
 
-**There is one way to start a song**: landing → song → chord editor / words / full screen / ready.
-There were two, "A song to play" (landing → words) and "Just the chords" (landing → song), which
-made the same song and differed only in which screen came next — a new player was asked to choose
-a workflow before seeing either. The song screen serves both: the title of a song with nothing in
-it is focused as the screen opens, so a lesson where a tutor is calling out chords is still name,
-capo, Add, and "Paste the words in" is one tap away for someone who has the words first. The
-editor has one Save, which returns to the song — a second "Save, add another" button that
-cleared the plate in place was removed because two saves on one screen confused more than the
-round trip cost. Back (the arrow at the top, or the button beside Save) leaves
-without saving, and asks first if the chord has changed (`chordChanged` in `lib/chordEdits.ts`).
+**There is one way to create a song, and it is three steps**: Name & artist → Words → Chords,
+with a progress bar (`CreateSong`, the `create` route, one entry per step so Back walks back
+through them). The name and the words are required, the artist is not, and it ends with the song
+playing: `afterCreate` takes the steps off the stack and puts the song screen under the reading
+view, so Back from playing is the song and Back from that is wherever "Create a song" was pressed.
+There is deliberately no step for dropping chords onto words — Rory does not do it ("too much
+effort"), and the reading view shows the chords on their own when none are placed; it stays on
+the song screen for whoever wants it. This replaced landing on the song screen with everything on
+offer at once (and before that, two start buttons that made the same song). A blank song backed
+out of at the first step is thrown away by `DISCARD_IF_BLANK` as before; every step names the song,
+so `openSongId` counts the whole flow as inside it.
+
+**Adding chords is the library first** (`ChordPicker`): the song's chords along the top, a search,
+"The usual six", My chords, then the built-in groups. A tap puts a chord in and you stay; a tap on
+one the song has takes it out again — unless it is on a word, which the picker will not quietly
+undo (`pickerTap` in `lib/chordPicker.ts`). The chords step of creating a song and the song
+screen's Add (`addChords`) are the same picker. **"Not here? Draw your own"** opens the fretboard,
+without its library row since you have just come from the library, and Save or Back returns to
+the picker (`chordEditorReturn`). Tapping a chord already in a song still opens the fretboard, to
+change it, with "Or swap it for one from the library". **A song holds each chord once**: the same
+shape with the same name (`sameChord`), so two voicings of G are two chords. The reducer refuses a
+repeat on add and on edit, and the editor says "G is already in this song" rather than Save doing
+nothing. The editor has one Save — a second "Save, add another" was removed because two saves on
+one screen confused more than the round trip cost. Back leaves without saving, and asks first if
+the chord has changed (`chordChanged` in `lib/chordEdits.ts`).
 
 **Opening a song plays it — except on Songs, which asks.** From Home, a playlist or the sidebar,
 a song opens in the reading view, with **Edit** one tap on in its top bar — pushed, so Back from the song screen
 comes back to playing. A song is opened to play far more often than to be changed, and every
 list used to open the builder, which is the wrong screen for someone about to play. The rule is
 `playOrEdit`: a song with words or chords plays; one with nothing to read yet opens to be filled
-in. The reading view shows a song with chords and no words as a grid of big diagrams. Starting a
-song, and coming back from its editors, still go to the song screen.
+in. The reading view shows a song with chords and no words as a grid of big diagrams. Creating a
+song ends in the reading view; coming back from a song's editors goes to the song screen.
 
 On **Songs**, a tap opens a sheet instead (`SongOpenSheet`): **Play song**, **Share song**, **Edit
 song**. Songs is the list you come to for a song to *do something with*, and sharing one used to
@@ -180,14 +195,15 @@ text, not a speller, and it cannot put a typed line back over its words by colum
 does not keep spacing. The choice is this device's, like the notes panel, rather than a synced
 pref — `validPrefs` in the rules names the profile's keys exactly.
 
-**"Play it" is a named button, because full screen is the point of the app.** On a phone the
-song screen's action bar holds both ways out in words — "Play it", the wider half, and "Share
-song" beside it (desktop has "Share song" in the header, where "Print for the stand" and "Send
-it to someone" used to be two names for one door). It used to hold only "Looks right", which goes to Ready, with full screen
+**"Play it" is a named button, because full screen is the point of the app.** It is the song
+screen's main action on both layouts, with "Share or print" beside it as the secondary one — on a
+phone the wider half of the action bar, on desktop the header's primary button (Rory, 2026-12-15:
+"share and print are ancillary"; "Print for the stand" and "Send it to someone" had been two names
+for one door). It used to hold only "Looks right", which goes to Ready, with full screen
 hidden behind an unlabelled expand icon halfway up the scroll: a player who opened a song to
 play it had nothing on the screen that said so. Desktop says "Play it" in the same place it
-used to say "Full screen". With no words pasted there is nothing to read full screen, so the
-button is not drawn at all rather than drawn and refused — Ready's rule, applied here.
+used to say "Full screen". With nothing on the song to read the button is greyed out rather than gone,
+so the main action is always in the same place.
 
 **Full screen pins the chord shapes above the words.** The strip sits between the bar and
 `.fs-words`, which is the one that scrolls — being outside the scroller is the whole mechanism,

@@ -385,6 +385,13 @@ actually felt, not before.
 
 Carried over from the README's "Not built" section — deliberately deferred, not forgotten:
 
+- **The browser's own Back can revisit a step the app has left.** Every route change is written
+  to the hash with `location.hash =`, which pushes history — including `replace` and `reshape`,
+  which drop entries from the app's own stack. So after creating a song, the phone's back gesture
+  from Play goes to the chords step, not the song; after saving a chord it reopens the editor.
+  The app's own Back buttons are right. The fix is in `useRoute`: write with
+  `history.replaceState` when the stack did not grow, and `history.go(-n)` when it shrank by more
+  than one. Found 2026-12-15; deliberately not folded into the create-flow change.
 - **A real chord speller.** Names are matched against `chordLibrary` and stay user-editable.
 - **Other instruments.** Would generalise the 6-string assumption in `layout.ts` and `shape.ts`.
 - **Finger numbers in the dots.** `Dot` already carries an optional `finger` the reducer ignores.
@@ -426,6 +433,22 @@ Carried over from the README's "Not built" section — deliberately deferred, no
   capo-relative would silently reinterpret every chord already saved.
 
 ## Done
+
+- **Creating a song is three steps, and chords come from the library first** — landed
+  2026-12-15, README "There is one way to create a song" and "Adding chords is the library
+  first". Rory: "start" where he meant create; the words editor's preview with no way to give the
+  artist; Add opening on a blank fretboard. Decided with him: **Create a song** (`3d27da8`) runs
+  Name & artist → Words → Chords under a progress bar, name and words required, ending in Play —
+  no step for dropping chords on words ("too much effort"). The chords step and the song screen's
+  Add are one picker (`ChordPicker`): tap to add and stay, tap again to take out, a chord on a
+  word stays; "Draw your own" opens the fretboard and comes back. **A song holds each chord once**
+  (same shape, same name — `sameChord`), refused by the reducer on add and on edit. The words
+  editor has the artist and a title-and-artist preview head. **Play it** is the song screen's main
+  action, "Share or print" beside it. Found in review and fixed: a double click on Next skipping
+  the chords step; a reload into a later step skipping the required name (`reachableStep`); songs
+  saved with the same chord twice, which the new rule must not lock (`pickerTapChord`, and the
+  editor only refusing a clash an edit makes). Checked in headless Chrome at 390 and 1280.
+  *Not checked:* a real phone, and anything signed in.
 
 - **Devices keep each other up to date while open** — landed 2026-10-16, README "Whether it is
   really saved". Rory kept chords on his phone and his computer and they never met: each device

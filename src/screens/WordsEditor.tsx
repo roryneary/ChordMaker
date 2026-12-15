@@ -1,4 +1,3 @@
-import { useCallback, useState } from 'react';
 import {
   ArrowCounterClockwise,
   ArrowRight,
@@ -10,8 +9,9 @@ import {
 import LyricBlock from '../components/lyric/LyricBlock';
 import SavedLine from '../components/SavedLine';
 import { useIsDesktop } from '../components/shell/useBreakpoint';
-import { blankLineCount, lineCount, removeBlankLines } from '../lib/lyric';
-import { MAX_TITLE_CHARS, tooBigToSave } from '../lib/sharedSong';
+import { useLyricPaste } from '../hooks/useLyricPaste';
+import { lineCount } from '../lib/lyric';
+import { MAX_ARTIST_CHARS, MAX_TITLE_CHARS, tooBigToSave } from '../lib/sharedSong';
 import type { SyncView } from '../lib/syncStatus';
 import type { Song } from '../types/song';
 
@@ -19,6 +19,8 @@ interface Props {
   song: Song;
   onChange: (lyric: string) => void;
   onTitle: (title: string) => void;
+  /** Who plays it — asked here too, beside the name, since this screen asks for the name. */
+  onArtist: (artist: string) => void;
   onDone: () => void;
   onBack: () => void;
   nameOf: (chordId: string) => string | null;
@@ -37,14 +39,17 @@ export default function WordsEditor({
   song,
   onChange,
   onTitle,
+  onArtist,
   onDone,
   onBack,
   nameOf,
   sync,
 }: Props) {
   const isDesktop = useIsDesktop();
-  const [pasteError, setPasteError] = useState<string | null>(null);
-  const [beforeTidy, setBeforeTidy] = useState<string | null>(null);
+  const { blanks, beforeTidy, pasteError, tidy, untidy, edit, pasteFromClipboard } = useLyricPaste(
+    song.lyric,
+    onChange,
+  );
 
   const lines = song.lyric.trim() ? lineCount(song.lyric) : 0;
   const lineLabel = `${lines} line${lines === 1 ? '' : 's'}`;
@@ -59,37 +64,20 @@ export default function WordsEditor({
      the account that will not take it (`firestore.rules` holds the same limit). */
   const problem = pasteError ?? tooBigToSave(song);
 
-  /* Setting a textarea's value from code empties the browser's own undo, so the
-     tidy keeps the one step back itself. Any edit after it lets go of it: putting
-     the old text back then would throw that edit away. */
-  const blanks = blankLineCount(song.lyric);
-  const tidy = () => {
-    // A second press takes the verse breaks too; one step back undoes both.
-    setBeforeTidy((kept) => kept ?? song.lyric);
-    onChange(removeBlankLines(song.lyric));
-  };
-  const untidy = () => {
-    if (beforeTidy !== null) onChange(beforeTidy);
-    setBeforeTidy(null);
-  };
-  const edit = (lyric: string) => {
-    setBeforeTidy(null);
-    onChange(lyric);
-  };
-
-  const pasteFromClipboard = useCallback(async () => {
-    try {
-      const text = await navigator.clipboard.readText();
-      if (text) {
-        setBeforeTidy(null);
-        onChange(text);
-      }
-      setPasteError(null);
-    } catch {
-      // Permission denied, or a browser with no clipboard read at all.
-      setPasteError('Your browser did not allow that — paste into the box instead.');
-    }
-  }, [onChange]);
+  /* The same quiet second box as on the song screen: it was missing here, and
+     this is the screen that asks for the name. */
+  const artistField = (
+    <input
+      className="artist-input"
+      value={song.artist ?? ''}
+      onChange={(e) => onArtist(e.target.value)}
+      maxLength={MAX_ARTIST_CHARS}
+      placeholder="Who plays it?"
+      aria-label="Artist"
+      autoComplete="off"
+      spellCheck={false}
+    />
+  );
 
   const nameField = (
     <div className="name-field">
@@ -106,6 +94,7 @@ export default function WordsEditor({
         autoComplete="off"
         spellCheck={false}
       />
+      {artistField}
     </div>
   );
 
@@ -145,6 +134,13 @@ export default function WordsEditor({
 
   const preview = (
     <div className="preview">
+      {/* Headed as the sheet is, so "how it'll read" includes whose song it is. */}
+      <div className="preview-head">
+        <strong className={song.title.trim() ? undefined : 'is-blank'}>
+          {song.title.trim() || 'Untitled'}
+        </strong>
+        {song.artist?.trim() && <span>{song.artist.trim()}</span>}
+      </div>
       <LyricBlock
         lyric={song.lyric}
         words={song.words}
@@ -264,6 +260,7 @@ export default function WordsEditor({
           autoComplete="off"
           spellCheck={false}
         />
+        {artistField}
 
         <div className="label-row">
           <h2>Paste the words</h2>

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { LANDING, fromHash, openSongId, replaceTop, toHash, type Route } from '../../app/routes';
+import {
+  LANDING,
+  afterCreate,
+  chordEditorReturn,
+  fromHash,
+  openSongId,
+  replaceTop,
+  toHash,
+  type Route,
+} from '../../app/routes';
 
 const song: Route = { name: 'song', songId: 's1' };
 const other: Route = { name: 'song', songId: 's2' };
@@ -31,6 +40,10 @@ describe('hashes', () => {
       { name: 'myChord', chordId: 'm1' },
       { name: 'fullScreen', songId: 's1' },
       { name: 'ready', songId: 's1' },
+      { name: 'create', songId: 's1', step: 'name' },
+      { name: 'create', songId: 's1', step: 'words' },
+      { name: 'create', songId: 's1', step: 'chords' },
+      { name: 'addChords', songId: 's1' },
     ];
     for (const route of routes) expect(fromHash(toHash(route))).toEqual(route);
   });
@@ -160,5 +173,68 @@ describe('openSongId', () => {
     expect(openSongId([LANDING, song, { name: 'songs' }])).toBeNull();
     expect(openSongId([LANDING, { name: 'library' }])).toBeNull();
     expect(openSongId([LANDING, song, other])).toBe('s2');
+  });
+});
+
+describe('creating a song', () => {
+  const name: Route = { name: 'create', songId: 's1', step: 'name' };
+  const wordsStep: Route = { name: 'create', songId: 's1', step: 'words' };
+  const chordsStep: Route = { name: 'create', songId: 's1', step: 'chords' };
+  const picker: Route = { name: 'addChords', songId: 's1' };
+  const songs: Route = { name: 'songs' };
+
+  it('reads an unknown step as the first', () => {
+    expect(fromHash('#/song/s1/create/whatever')).toEqual(name);
+    expect(fromHash('#/song/s1/create')).toEqual(name);
+  });
+
+  it('is inside the song at every step, so a half-made song is not thrown away', () => {
+    expect(openSongId([LANDING, songs, name])).toBe('s1');
+    expect(openSongId([LANDING, songs, name, wordsStep, chordsStep, editor])).toBe('s1');
+    expect(openSongId([LANDING, song, picker, editor])).toBe('s1');
+  });
+
+  it('ends with the song playing over its own screen, the steps gone', () => {
+    expect(afterCreate([LANDING, songs, name, wordsStep, chordsStep], 's1')).toEqual([
+      LANDING,
+      songs,
+      song,
+      { name: 'fullScreen', songId: 's1' },
+    ]);
+  });
+
+  it("leaves another song's screens where they are", () => {
+    expect(afterCreate([LANDING, other, name, wordsStep, chordsStep], 's1')).toEqual([
+      LANDING,
+      other,
+      song,
+      { name: 'fullScreen', songId: 's1' },
+    ]);
+  });
+});
+
+describe('where the chord editor goes when it is done', () => {
+  const chordsStep: Route = { name: 'create', songId: 's1', step: 'chords' };
+  const picker: Route = { name: 'addChords', songId: 's1' };
+
+  it('back to the picker that opened it, by a pop', () => {
+    const fromPicker = [LANDING, song, picker, editor];
+    expect(chordEditorReturn(fromPicker, 's1')).toEqual(picker);
+    expect(replaceTop(fromPicker, chordEditorReturn(fromPicker, 's1'))).toEqual([
+      LANDING,
+      song,
+      picker,
+    ]);
+    const fromStep = [LANDING, chordsStep, editor];
+    expect(chordEditorReturn(fromStep, 's1')).toEqual(chordsStep);
+  });
+
+  it('to the song when it was opened from the song', () => {
+    expect(chordEditorReturn([LANDING, song, editor], 's1')).toEqual(song);
+  });
+
+  it('to the song, not a picker for some other song', () => {
+    const elsewhere: Route = { name: 'addChords', songId: 's2' };
+    expect(chordEditorReturn([LANDING, elsewhere, editor], 's1')).toEqual(song);
   });
 });

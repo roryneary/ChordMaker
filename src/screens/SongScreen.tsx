@@ -533,10 +533,22 @@ export default function SongScreen({
                 Shared songs — and the same sheet a song's row on Songs opens.
                 "Print for the stand" beside it went to that sheet too, so it
                 was a second name for one door. The capo is asked there. */}
+            {/* Play leads, as on a phone: it is what a song is come back to for.
+                Sharing and printing are the one door beside it (Rory,
+                2026-12-15: "share and print are ancillary"). */}
             <div className="song-actions-d">
-              <button type="button" className="btn-primary" onClick={onReady}>
+              <button type="button" className="btn-secondary" onClick={onReady}>
                 <ShareNetwork size={15} />
-                Share song
+                Share or print
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={onFullScreen}
+                disabled={!playable}
+              >
+                <ArrowsOutSimple size={15} />
+                Play it
               </button>
             </div>
           </div>
@@ -575,15 +587,6 @@ export default function SongScreen({
             <button type="button" className="btn-ghost" onClick={onEditWords}>
               <PencilSimple size={15} />
               Edit the words
-            </button>
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={onFullScreen}
-              disabled={!playable}
-            >
-              <ArrowsOutSimple size={15} />
-              Play it
             </button>
           </div>
           {wordsBlock}
@@ -656,22 +659,21 @@ export default function SongScreen({
           finishing step you take once. Full screen used to be an unlabelled
           expand icon halfway up the scroll, with "Looks right" the only thing
           named down here — so "how do I play this?" had no answer on the
-          screen. With nothing on the song yet there is nothing to read, so the
-          button is not offered rather than offered and refused. */}
+          screen. It is always the first button now, and only greyed out on a
+          song with nothing to read yet: Play is the main action whatever the
+          state of the song (Rory, 2026-12-15). */}
       <div className="editor-action editor-actions">
-        {playable && (
-          <button type="button" className="btn-primary btn-block song-play" onClick={onFullScreen}>
-            <ArrowsOutSimple size={16} />
-            Play it
-          </button>
-        )}
         <button
           type="button"
-          className={`${playable ? 'btn-secondary' : 'btn-primary'} btn-block`}
-          onClick={onReady}
+          className="btn-primary btn-block song-play"
+          onClick={onFullScreen}
+          disabled={!playable}
         >
-          Share song
-          {!playable && <ArrowRight size={16} />}
+          <ArrowsOutSimple size={16} />
+          Play it
+        </button>
+        <button type="button" className="btn-secondary btn-block" onClick={onReady}>
+          Share or print
         </button>
       </div>
       {picker}

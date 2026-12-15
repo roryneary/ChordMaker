@@ -6,6 +6,7 @@ import type { MyChord } from '../types/myChord';
 import type { SharedSong } from '../types/sharedSong';
 import { lineageOf } from '../lib/sharedSong';
 import { isBlankSong } from '../lib/songSummary';
+import { chordInSong } from '../lib/chordPicker';
 import { chordChanged } from '../lib/chordEdits';
 import { orderByFirstUse } from '../lib/chordOrder';
 import { pruneNoteWords } from '../lib/notes';
@@ -602,6 +603,10 @@ export function songsReducer(store: SongStore, action: SongsAction): SongStore {
       if (!named(action.spec)) return store;
       const spec = trimName(action.spec);
       return editSong(store, action.id, (s) => {
+        /* A song holds each chord once: the picker adds with a tap, and a
+           second tap on the same G must not put two in the row. Same shape and
+           same name — two voicings of G are two chords (`sameChord`). */
+        if (chordInSong(s, spec)) return s;
         const chord: SavedChord = { id: action.chordId ?? newId(), spec };
         return { ...s, chords: [...s.chords, chord] };
       });
@@ -617,6 +622,8 @@ export function songsReducer(store: SongStore, action: SongsAction): SongStore {
            copy of a shared one that it had changed. */
         const held = s.chords.find((c) => c.id === action.chordId);
         if (!held || !chordChanged(spec, held.spec)) return s;
+        // Nor may an edit turn it into a second copy of another of its chords.
+        if (chordInSong(s, spec, held.id)) return s;
         return {
           ...s,
           chords: s.chords.map((c) => (c.id === action.chordId ? { ...c, spec } : c)),

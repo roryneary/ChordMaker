@@ -15,6 +15,13 @@ export type Route =
      Chords tab shows. */
   | { name: 'chordEditor'; songId: string; chordId: string | null }
   | { name: 'words'; songId: string }
+  /**
+   * Creating a song, one step at a time: name and artist, then the words, then
+   * the chords. Each step is its own entry, so Back walks back through them.
+   */
+  | { name: 'create'; songId: string; step: CreateStep }
+  /** The chord picker for a song that already exists: its Add opens this. */
+  | { name: 'addChords'; songId: string }
   | { name: 'song'; songId: string }
   | { name: 'fullScreen'; songId: string }
   | { name: 'ready'; songId: string }
@@ -38,6 +45,9 @@ export type Route =
   | { name: 'feedbackThread'; threadId: string }
   /** How this player wants things drawn: hand, sideways, text size. See lib/prefs.ts. */
   | { name: 'settings' };
+
+export const CREATE_STEPS = ['name', 'words', 'chords'] as const;
+export type CreateStep = (typeof CREATE_STEPS)[number];
 
 export const LANDING: Route = { name: 'landing' };
 
@@ -75,6 +85,10 @@ export function toHash(route: Route): string {
       return `#/chord/${route.songId}/${route.chordId ?? 'new'}`;
     case 'words':
       return `#/song/${route.songId}/words`;
+    case 'create':
+      return `#/song/${route.songId}/create/${route.step}`;
+    case 'addChords':
+      return `#/song/${route.songId}/chords`;
     case 'fullScreen':
       return `#/song/${route.songId}/full`;
     case 'ready':
@@ -116,6 +130,11 @@ export function fromHash(hash: string): Route {
   if (parts[0] === 'song' && parts[1]) {
     const songId = parts[1];
     if (parts[2] === 'words') return { name: 'words', songId };
+    if (parts[2] === 'chords') return { name: 'addChords', songId };
+    if (parts[2] === 'create') {
+      const step = CREATE_STEPS.find((s) => s === parts[3]) ?? 'name';
+      return { name: 'create', songId, step };
+    }
     if (parts[2] === 'full') return { name: 'fullScreen', songId };
     if (parts[2] === 'ready') return { name: 'ready', songId };
     return { name: 'song', songId };
@@ -155,6 +174,39 @@ export function openSongId(stack: readonly Route[]): string | null {
     return 'songId' in route ? route.songId : null;
   }
   return null;
+}
+
+/**
+ * Where the chord editor goes when it is finished with, for a chord in this
+ * song: back to the picker it was opened from ("Draw your own"), or else the
+ * song. `replaceTop` turns that into a pop when it is what is underneath.
+ */
+export function chordEditorReturn(stack: readonly Route[], songId: string): Route {
+  const under = stack[stack.length - 2];
+  const picker =
+    under &&
+    'songId' in under &&
+    under.songId === songId &&
+    (under.name === 'addChords' || (under.name === 'create' && under.step === 'chords'));
+  return picker ? under : { name: 'song', songId };
+}
+
+/**
+ * The end of creating a song: the steps go, the song screen takes their place,
+ * and the song plays on top of it. Back from playing is then the song, to
+ * change, and Back from that is wherever Create a song was pressed — not a
+ * walk back through three steps that are done with.
+ */
+export function afterCreate(stack: readonly Route[], songId: string): Route[] {
+  const steps = (r: Route) =>
+    'songId' in r && r.songId === songId && (r.name === 'create' || r.name === 'chordEditor');
+  let end = stack.length;
+  while (end > 1 && steps(stack[end - 1])) end--;
+  return [
+    ...stack.slice(0, end),
+    { name: 'song', songId },
+    { name: 'fullScreen', songId },
+  ];
 }
 
 export function useRoute() {
@@ -209,5 +261,8 @@ export function useRoute() {
 
   const reset = useCallback((next: Route = LANDING) => setStack([next]), []);
 
-  return { route, stack, go, replace, back, reset, canGoBack: stack.length > 1 };
+  /** The whole stack at once, for a flow that ends somewhere other than its top. */
+  const reshape = useCallback((fn: (stack: Route[]) => Route[]) => setStack(fn), []);
+
+  return { route, stack, go, replace, back, reset, reshape, canGoBack: stack.length > 1 };
 }
