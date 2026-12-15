@@ -7,22 +7,53 @@ const LABELS: Record<CreateStep, string> = {
   chords: 'Chords',
 };
 
+interface Props {
+  step: CreateStep;
+  /** Whether a step can be gone to now: every step before it is done. */
+  canGo: (step: CreateStep) => boolean;
+  /** Whether a step has something in it: ticked, wherever you are. */
+  done: (step: CreateStep) => boolean;
+  onGo: (step: CreateStep) => void;
+}
+
 /**
- * Where you are in creating a song: three steps, the done ones ticked. It is a
- * picture of the way through, not a way to jump about — Back and the button at
- * the foot are how you move, so a step that is not yet possible cannot be
- * reached by tapping its name.
+ * Where you are in creating a song: three steps, the done ones ticked. Any step
+ * that can be reached is a button — back to check the name or the words, or
+ * forward again — and one that cannot yet (the words, before there is a name)
+ * is only a label, so the bar never offers a step it would refuse.
  */
-export default function CreateSteps({ step }: { step: CreateStep }) {
+export default function CreateSteps({ step, canGo, done, onGo }: Props) {
   const at = CREATE_STEPS.indexOf(step);
   return (
     <ol className="create-steps" aria-label={`Step ${at + 1} of ${CREATE_STEPS.length}`}>
       {CREATE_STEPS.map((s, i) => {
-        const state = i < at ? 'is-done' : i === at ? 'is-current' : '';
+        /* Ticked by what is in it, not by being behind you: back on the name,
+           the words you pasted are still done, and still one tap away. */
+        const ticked = i !== at && done(s);
+        const go = i !== at && canGo(s);
+        const state = i === at ? 'is-current' : ticked ? 'is-done' : go ? 'is-open' : '';
+        const body = (
+          <>
+            <span className="create-step-dot">
+              {ticked ? <Check size={11} weight="bold" /> : i + 1}
+            </span>
+            <span className="create-step-label">{LABELS[s]}</span>
+          </>
+        );
         return (
           <li key={s} className={state} aria-current={i === at ? 'step' : undefined}>
-            <span className="create-step-dot">{i < at ? <Check size={11} weight="bold" /> : i + 1}</span>
-            <span className="create-step-label">{LABELS[s]}</span>
+            {go ? (
+              <button
+                type="button"
+                className="create-step-go"
+                onClick={() => onGo(s)}
+                aria-label={`${i < at ? 'Back to' : 'On to'} ${LABELS[s].toLowerCase()}`}
+              >
+                {body}
+              </button>
+            ) : (
+              <span className="create-step-go">{body}</span>
+            )}
           </li>
         );
       })}

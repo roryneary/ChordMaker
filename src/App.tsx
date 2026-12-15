@@ -25,6 +25,7 @@ import {
   afterCreate,
   chordEditorReturn,
   openSongId,
+  toCreateStep,
   useRoute,
 } from './app/routes';
 import { useSplash } from './app/splash';
@@ -617,6 +618,7 @@ function Router() {
             onDraw={() => go({ name: 'chordEditor', songId: song.id, chordId: null })}
             onNext={(step) => go({ name: 'create', songId: song.id, step })}
             onBack={back}
+            onStep={(step) => reshape((s) => toCreateStep(s, song.id, step))}
             onFinish={() => reshape((s) => afterCreate(s, song.id))}
           />
         );

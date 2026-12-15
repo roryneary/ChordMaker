@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   ArrowCounterClockwise,
+  ArrowLeft,
   ArrowRight,
   ArrowsOutSimple,
   CaretLeft,
@@ -14,6 +15,7 @@ import LyricBlock from '../components/lyric/LyricBlock';
 import { useIsDesktop } from '../components/shell/useBreakpoint';
 import { useLyricPaste } from '../hooks/useLyricPaste';
 import type { CreateStep } from '../app/routes';
+import { reachableStep, stepDone } from '../lib/createSong';
 import { lineCount } from '../lib/lyric';
 import { MAX_ARTIST_CHARS, MAX_TITLE_CHARS, tooBigToSave } from '../lib/sharedSong';
 import type { SyncView } from '../lib/syncStatus';
@@ -36,6 +38,8 @@ interface Props {
   /** To the next step: pushed, so Back comes back to this one. */
   onNext: (step: CreateStep) => void;
   onBack: () => void;
+  /** A step from the progress bar: back to check one, or forward again. */
+  onStep: (step: CreateStep) => void;
   /** The last step's button: the song, playing. */
   onFinish: () => void;
 }
@@ -65,6 +69,7 @@ export default function CreateSong({
   onDraw,
   onNext,
   onBack,
+  onStep,
   onFinish,
 }: Props) {
   const isDesktop = useIsDesktop();
@@ -72,8 +77,9 @@ export default function CreateSong({
   const headRef = useRef<HTMLHeadingElement>(null);
   /* A new step is a new page as far as anyone using a keyboard or a screen
      reader is concerned: say so by moving to its heading. The name step has
-     its own autofocus, on the field. */
-  /* When this step appeared. A double click (or double tap) on "Next" lands its
+     its own autofocus, on the field.
+
+     And when this step appeared. A double click (or double tap) on "Next" lands its
      second half on the same spot, which by then is the next step's button —
      and on the words step that skipped the chords altogether. So a press in
      the first moment of a step is not taken as meant for it. */
@@ -90,6 +96,27 @@ export default function CreateSong({
   const named = song.title.trim().length > 0;
   const worded = song.lyric.trim().length > 0;
   const lines = worded ? lineCount(song.lyric) : 0;
+
+  /* Any step whose steps before it are done can be gone to from the bar:
+     back to check the name or the words, or on again. */
+  const steps = (
+    <CreateSteps
+      step={step}
+      canGo={(s) => reachableStep(song, s) === s}
+      done={(s) => (s === 'chords' ? song.chords.length > 0 : stepDone(song, s))}
+      onGo={onStep}
+    />
+  );
+
+  /* Back, beside the step's own button, on every step after the first: the
+     arrow at the top does the same, but it is small and a long way from the
+     thumb, and checking the step before is something you do as you go. */
+  const backButton = step !== 'name' && (
+    <button type="button" className="btn-secondary btn-block" onClick={onBack}>
+      <ArrowLeft size={16} />
+      Back
+    </button>
+  );
 
   const bar = (
     <div className="editor-bar create-bar">
@@ -113,15 +140,18 @@ export default function CreateSong({
           {blocked}
         </p>
       )}
-      <button
-        type="button"
-        className="btn-primary btn-block"
-        disabled={!!blocked}
-        onClick={settled(go)}
-      >
-        {label}
-        <ArrowRight size={16} />
-      </button>
+      <div className="editor-actions">
+        {backButton}
+        <button
+          type="button"
+          className="btn-primary btn-block create-next"
+          disabled={!!blocked}
+          onClick={settled(go)}
+        >
+          {label}
+          <ArrowRight size={16} />
+        </button>
+      </div>
     </div>
   );
 
@@ -129,7 +159,7 @@ export default function CreateSong({
     return (
       <div className="editor create">
         {bar}
-        <CreateSteps step={step} />
+        {steps}
         <form
           className="editor-body create-body"
           onSubmit={(e) => {
@@ -236,7 +266,7 @@ export default function CreateSong({
     return (
       <div className="editor create">
         {bar}
-        <CreateSteps step={step} />
+        {steps}
         {isDesktop ? (
           <div className="create-split">
             <section className="words-body create-words">{box}</section>
@@ -270,7 +300,7 @@ export default function CreateSong({
   return (
     <div className="editor create">
       {bar}
-      <CreateSteps step={step} />
+      {steps}
       <div className="editor-body create-body create-chords">
         <h1 className="display-sm" ref={headRef} tabIndex={-1}>
           Which chords?
@@ -290,10 +320,17 @@ export default function CreateSong({
             No chords yet. You can add them later from the song.
           </p>
         )}
-        <button type="button" className="btn-primary btn-block" onClick={settled(onFinish)}>
-          <ArrowsOutSimple size={16} />
-          {n ? `Play it · ${n} chord${n === 1 ? '' : 's'}` : 'Play it'}
-        </button>
+        <div className="editor-actions">
+          {backButton}
+          <button
+            type="button"
+            className="btn-primary btn-block create-next"
+            onClick={settled(onFinish)}
+          >
+            <ArrowsOutSimple size={16} />
+            {n ? `Play it · ${n} chord${n === 1 ? '' : 's'}` : 'Play it'}
+          </button>
+        </div>
       </div>
     </div>
   );

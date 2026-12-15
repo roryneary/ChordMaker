@@ -209,6 +209,27 @@ export function afterCreate(stack: readonly Route[], songId: string): Route[] {
   ];
 }
 
+/**
+ * Moving to another step of creating a song from its progress bar. Back is a
+ * pop to that step's own entry, so the stack is what walking back would have
+ * left; forward pushes each step in between, so Back still walks through
+ * them one at a time. Whether a step may be reached is `reachableStep`'s
+ * question, not this one's.
+ */
+export function toCreateStep(stack: readonly Route[], songId: string, step: CreateStep): Route[] {
+  const isStep = (r: Route, s?: CreateStep) =>
+    r.name === 'create' && r.songId === songId && (s === undefined || r.step === s);
+  const at = stack.findLastIndex((r) => isStep(r, step));
+  if (at !== -1) return stack.slice(0, at + 1);
+  const top = stack[stack.length - 1];
+  const from = top && isStep(top) && top.name === 'create' ? CREATE_STEPS.indexOf(top.step) : -1;
+  const to = CREATE_STEPS.indexOf(step);
+  const between = CREATE_STEPS.slice(from + 1, to + 1).map(
+    (s): Route => ({ name: 'create', songId, step: s }),
+  );
+  return [...stack, ...between];
+}
+
 export function useRoute() {
   const [stack, setStack] = useState<Route[]>(() => {
     const initial = fromHash(window.location.hash);

@@ -6,6 +6,7 @@ import {
   fromHash,
   openSongId,
   replaceTop,
+  toCreateStep,
   toHash,
   type Route,
 } from '../../app/routes';
@@ -236,5 +237,41 @@ describe('where the chord editor goes when it is done', () => {
   it('to the song, not a picker for some other song', () => {
     const elsewhere: Route = { name: 'addChords', songId: 's2' };
     expect(chordEditorReturn([LANDING, elsewhere, editor], 's1')).toEqual(song);
+  });
+});
+
+describe('moving between the steps of creating a song', () => {
+  const name: Route = { name: 'create', songId: 's1', step: 'name' };
+  const wordsStep: Route = { name: 'create', songId: 's1', step: 'words' };
+  const chordsStep: Route = { name: 'create', songId: 's1', step: 'chords' };
+  const songs: Route = { name: 'songs' };
+
+  it('goes back by popping to the step, as Back would', () => {
+    expect(toCreateStep([LANDING, songs, name, wordsStep, chordsStep], 's1', 'name')).toEqual([
+      LANDING,
+      songs,
+      name,
+    ]);
+    expect(toCreateStep([LANDING, songs, name, wordsStep, chordsStep], 's1', 'words')).toEqual([
+      LANDING,
+      songs,
+      name,
+      wordsStep,
+    ]);
+  });
+
+  it('goes forward by pushing every step in between, so Back walks through them', () => {
+    expect(toCreateStep([LANDING, songs, name], 's1', 'chords')).toEqual([
+      LANDING,
+      songs,
+      name,
+      wordsStep,
+      chordsStep,
+    ]);
+  });
+
+  it('stays put on the step it is on', () => {
+    const stack = [LANDING, songs, name, wordsStep];
+    expect(toCreateStep(stack, 's1', 'words')).toEqual(stack);
   });
 });

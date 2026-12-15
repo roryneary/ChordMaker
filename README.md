@@ -131,7 +131,11 @@ same list.
 
 **There is one way to create a song, and it is three steps**: Name & artist → Words → Chords,
 with a progress bar (`CreateSong`, the `create` route, one entry per step so Back walks back
-through them). The name and the words are required, the artist is not, and it ends with the song
+through them). **You can go back through the steps to check them as you go:** a Back button sits
+beside each step's own button, and every step on the progress bar that can be reached is a button
+— back to the name or the words, or on again (`toCreateStep` pops back to a step's own entry, or
+pushes each step in between going forward). A step is ticked by what is in it, not by being behind
+you, so the words stay ticked when you go back to the name. The name and the words are required, the artist is not, and it ends with the song
 playing: `afterCreate` takes the steps off the stack and puts the song screen under the reading
 view, so Back from playing is the song and Back from that is wherever "Create a song" was pressed.
 There is deliberately no step for dropping chords onto words — Rory does not do it ("too much

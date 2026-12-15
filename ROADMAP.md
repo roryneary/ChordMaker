@@ -448,6 +448,8 @@ Carried over from the README's "Not built" section — deliberately deferred, no
   the chords step; a reload into a later step skipping the required name (`reachableStep`); songs
   saved with the same chord twice, which the new rule must not lock (`pickerTapChord`, and the
   editor only refusing a clash an edit makes). Checked in headless Chrome at 390 and 1280.
+  Then, from Rory trying it ("I need to be able to revert through the steps"): a Back button beside
+  each step's Next, and the progress bar's steps tappable to return to one (`toCreateStep`).
   *Not checked:* a real phone, and anything signed in.
 
 - **Devices keep each other up to date while open** — landed 2026-10-16, README "Whether it is
